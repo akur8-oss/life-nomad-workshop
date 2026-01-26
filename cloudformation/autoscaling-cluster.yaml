@@ -1,0 +1,335 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Nomad workshop - autoscaling cluster (server + ASG clients).
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: EC2 KeyPair to enable SSH access
+  ServerInstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues:
+      - t3.small
+      - t3.medium
+      - t3.large
+    Description: Nomad server instance type
+  ClientInstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues:
+      - t3.micro
+      - t3.small
+      - t3.medium
+    Description: Nomad client instance type
+  SSHLocation:
+    Type: String
+    Default: 0.0.0.0/0
+    Description: CIDR range allowed to SSH to instances
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.1-x86_64
+  AutoscalerVersion:
+    Type: String
+    Default: 0.4.4
+    Description: Nomad Autoscaler version to install (from releases.hashicorp.com)
+  AutoScalingGroupName:
+    Type: String
+    Default: nomad-workshop-clients
+    Description: Name for the Auto Scaling Group
+
+Resources:
+  VPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: nomad-workshop-vpc
+
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.1.0/24
+      MapPublicIpOnLaunch: true
+      AvailabilityZone: !Select [0, !GetAZs '']
+      Tags:
+        - Key: Name
+          Value: nomad-workshop-public-subnet
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: nomad-workshop-igw
+
+  AttachGateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref VPC
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags:
+        - Key: Name
+          Value: nomad-workshop-public-rt
+
+  PublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: AttachGateway
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  PublicSubnetRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref PublicRouteTable
+
+  NomadSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow SSH and Nomad ports
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref SSHLocation
+        - IpProtocol: tcp
+          FromPort: 4646
+          ToPort: 4646
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 4647
+          ToPort: 4647
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 4648
+          ToPort: 4648
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: udp
+          FromPort: 4648
+          ToPort: 4648
+          CidrIp: 0.0.0.0/0
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: nomad-workshop-sg
+
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: nomad-autoscaler-asg
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - autoscaling:DescribeAutoScalingGroups
+                  - autoscaling:DescribeAutoScalingInstances
+                  - autoscaling:DescribeScalingActivities
+                  - autoscaling:DescribeInstanceRefreshes
+                  - autoscaling:SetDesiredCapacity
+                  - autoscaling:TerminateInstanceInAutoScalingGroup
+                  - autoscaling:UpdateAutoScalingGroup
+                  - ec2:DescribeInstances
+                  - ec2:DescribeTags
+                Resource: '*'
+      Tags:
+        - Key: Name
+          Value: nomad-workshop-server-role
+
+  ServerInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref ServerRole
+
+  ClientRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Tags:
+        - Key: Name
+          Value: nomad-workshop-client-role
+
+  ClientInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref ClientRole
+
+  NomadServer:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref ServerInstanceType
+      KeyName: !Ref KeyName
+      IamInstanceProfile: !Ref ServerInstanceProfile
+      SubnetId: !Ref PublicSubnet
+      SecurityGroupIds:
+        - !Ref NomadSecurityGroup
+      Tags:
+        - Key: Name
+          Value: nomad-server
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euo pipefail
+
+          dnf -y update
+          dnf -y install dnf-plugins-core unzip
+          dnf config-manager --add-repo https://rpm.releases.hashicorp.com/AmazonLinux/hashicorp.repo
+          dnf -y install nomad docker
+
+          systemctl enable docker
+          systemctl start docker
+
+          curl -sSLo /tmp/nomad-autoscaler.zip https://releases.hashicorp.com/nomad-autoscaler/${AutoscalerVersion}/nomad-autoscaler_${AutoscalerVersion}_linux_amd64.zip
+          unzip -o /tmp/nomad-autoscaler.zip -d /usr/local/bin
+          chmod 755 /usr/local/bin/nomad-autoscaler
+
+          mkdir -p /etc/nomad.d /opt/nomad/data
+          cat >/etc/nomad.d/nomad.hcl <<'CONFIG'
+          datacenter = "dc1"
+          data_dir   = "/opt/nomad/data"
+
+          server {
+            enabled          = true
+            bootstrap_expect = 1
+          }
+
+          client {
+            enabled    = true
+            servers    = ["127.0.0.1:4647"]
+            node_class = "infra"
+          }
+
+          ui {
+            enabled = true
+          }
+
+          bind_addr = "0.0.0.0"
+
+          advertise {
+            http = "{{ GetPrivateIP }}:4646"
+            rpc  = "{{ GetPrivateIP }}:4647"
+            serf = "{{ GetPrivateIP }}:4648"
+          }
+
+          plugin "docker" {
+            config {
+              allow_privileged = false
+            }
+          }
+          CONFIG
+
+          chown -R nomad:nomad /etc/nomad.d /opt/nomad/data
+          systemctl enable nomad
+          systemctl start nomad
+
+  ClientLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref LatestAmiId
+        InstanceType: !Ref ClientInstanceType
+        KeyName: !Ref KeyName
+        IamInstanceProfile:
+          Arn: !GetAtt ClientInstanceProfile.Arn
+        SecurityGroupIds:
+          - !Ref NomadSecurityGroup
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            set -euo pipefail
+
+            dnf -y update
+            dnf -y install dnf-plugins-core
+            dnf config-manager --add-repo https://rpm.releases.hashicorp.com/AmazonLinux/hashicorp.repo
+            dnf -y install nomad docker
+
+            systemctl enable docker
+            systemctl start docker
+
+            mkdir -p /etc/nomad.d /opt/nomad/data
+            cat >/etc/nomad.d/nomad.hcl <<'CONFIG'
+            datacenter = "dc1"
+            data_dir   = "/opt/nomad/data"
+
+            client {
+              enabled    = true
+              servers    = ["${NomadServer.PrivateIp}:4647"]
+              node_class = "batch"
+            }
+
+            plugin "docker" {
+              config {
+                allow_privileged = false
+              }
+            }
+
+            bind_addr = "0.0.0.0"
+            CONFIG
+
+            chown -R nomad:nomad /etc/nomad.d /opt/nomad/data
+            systemctl enable nomad
+            systemctl start nomad
+
+  NomadClientASG:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      AutoScalingGroupName: !Ref AutoScalingGroupName
+      VPCZoneIdentifier:
+        - !Ref PublicSubnet
+      MinSize: '0'
+      MaxSize: '5'
+      DesiredCapacity: '0'
+      HealthCheckType: EC2
+      LaunchTemplate:
+        LaunchTemplateId: !Ref ClientLaunchTemplate
+        Version: !GetAtt ClientLaunchTemplate.LatestVersionNumber
+      Tags:
+        - Key: Name
+          Value: nomad-client
+          PropagateAtLaunch: true
+
+Outputs:
+  ServerPublicIP:
+    Description: Public IP of the Nomad server
+    Value: !GetAtt NomadServer.PublicIp
+  NomadUIURL:
+    Description: Nomad UI URL
+    Value: !Sub http://${NomadServer.PublicIp}:4646
+  ASGName:
+    Description: Auto Scaling Group name
+    Value: !Ref NomadClientASG
