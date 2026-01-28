@@ -8,61 +8,83 @@ npm run dev
 
 ## Setup
 
-- AWS CLI configured with credentials and a default region
-- An EC2 KeyPair name for SSH access
-- Node.js 18+ (for Slidev slides)
+- AWS CloudFormation Access
+- Node.js (for Slidev slides)
 
 ## Use Case 1: Static cluster (server + client)
 
 ### Deploy
 
-```bash
-aws cloudformation deploy --stack-name nomad-static \
-  --template-file cloudformation/static-cluster.yaml \
-  --capabilities CAPABILITY_IAM \
-  --parameter-overrides KeyName=<your-keypair>
-```
+1. Open the AWS CloudFormation console.
+2. Click **Create stack** → **With new resources (standard)**
+3. Select **Upload a template file** and upload `cloudformation/static-cluster.yaml`
+4. Enter a **Stack name** and fill in the parameters:
+   - **Name**: Must be unique across your deployments (used in resource naming).
+5. Acknowledge the IAM capabilities checkbox and create the stack.
 
-### Get outputs
+### Access
 
-```bash
-aws cloudformation describe-stacks --stack-name nomad-static \
-  --query 'Stacks[0].Outputs'
-```
+Once the stack is complete, go to the **Outputs** tab to find:
+- **ServerPublicIP**: Public IP of the Nomad server
+- **ClientPublicIP**: Public IP of the Nomad client
+- **NomadUIURL**: Direct link to the Nomad UI
 
-Open the UI at:
+Open the Nomad UI at `http://<ServerPublicIP>:4646`
 
-```
-http://<ServerPublicIP>:4646
-```
+> **Note**: To access Nomad and any services running on the clients, use their **public IPs**.
+
+### Run the Job
+
+1. In the Nomad UI, go to **Jobs** → **Run Job**
+2. Paste the contents of `jobs/redis-simple.hcl`
+3. Click **Plan** then **Run**
+
+This starts two services on the client:
+- **Redis** on port 6379
+- **RedisInsight** (Redis web UI) on port 5540
+
+Access RedisInsight at `http://<ClientPublicIP>:5540`
 
 ## Use Case 2: Autoscaling cluster (server + ASG)
 
 ### Deploy
 
-```bash
-aws cloudformation deploy --stack-name nomad-autoscaling \
-  --template-file cloudformation/autoscaling-cluster.yaml \
-  --capabilities CAPABILITY_IAM \
-  --parameter-overrides KeyName=<your-keypair>
-```
+1. Open the AWS CloudFormation console.
+2. Click **Create stack** → **With new resources (standard)**
+3. Select **Upload a template file** and upload `cloudformation/autoscaling-cluster.yaml`
+4. Enter a **Stack name** and fill in the parameters:
+   - **Name**: Must be unique across your deployments (used in resource naming).
+5. Acknowledge the IAM capabilities checkbox and create the stack.
 
-### Get outputs
+### Access
 
-```bash
-aws cloudformation describe-stacks --stack-name nomad-autoscaling \
-  --query 'Stacks[0].Outputs'
-```
+Once the stack is complete, go to the **Outputs** tab to find:
+- **ServerPublicIP**: Public IP of the Nomad server
+- **NomadUIURL**: Direct link to the Nomad UI
+- **ASGName**: Name of the Auto Scaling Group
 
-Open the UI at:
+Open the Nomad UI at `http://<ServerPublicIP>:4646`
 
-```
-http://<ServerPublicIP>:4646
-```
+> **Note**: To access Nomad and any services running on the clients, use their **public IPs**. Client IPs can be found in the EC2 console for instances in the Auto Scaling Group.
+
+### Run the Jobs
+
+Before running, edit `jobs/autoscaler.hcl` to configure:
+- **Line 35**: Change the AWS region to match your deployment region
+- **Line 74**: Change the ASG name to match your stack's Name parameter (format: `nomad-<Name>-clients`)
+
+1. In the Nomad UI, go to **Jobs** → **Run Job**
+2. Paste the contents of `jobs/autoscaler.hcl` and run it. This starts the Nomad Autoscaler on the server.
+3. Next, run `jobs/batch-job.hcl`. This creates 10 CPU-intensive batch allocations.
+
+**What happens:**
+- The batch job allocations will initially fail to place due to lack of client capacity (ASG starts at 0).
+- The Nomad Autoscaler detects high CPU allocation and scales up the ASG.
+- Once new clients join the cluster, remaining allocations get placed.
+- The batch job eventually completes successfully.
 
 ## Cleanup
 
-```bash
-aws cloudformation delete-stack --stack-name nomad-static
-aws cloudformation delete-stack --stack-name nomad-autoscaling
-```
+1. Open the AWS CloudFormation console.
+2. Select your stack.
+3. Click **Delete** and confirm.

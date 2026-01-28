@@ -29,6 +29,21 @@ theme: default
 
 ---
 
+## Comparison to Kubernetes
+
+| Aspect | Nomad | Kubernetes |
+|------|-------|------------|
+| Core goal | General-purpose workload orchestrator | Container-first orchestration platform |
+| Architecture | Client/server, single binary/container | Multi-component control plane (API server, etcd, controllers) |
+| Service discovery | Built-in service registration & health checks; optional Consul for DNS/mesh | Built-in via Services + DNS |
+| Autoscaling | Supported via Nomad Autoscaler | Supported via HPA/VPA; node scaling via Cluster Autoscaler |
+| Networking model | Supports host (default), bridge and CNI | Built-in virtual networking (CNI, Services, Ingress/Gateway) |
+| Service mesh | Via integrations (ex: Consul service mesh) | Via external projects (Istio, Linkerd, etc.) |
+| Multi-cluster / region | Native multi-region federation | Multi-cluster via external tooling/patterns |
+
+
+---
+
 ## Core components
 
 - **Server** — Servers form a cluster that handles job scheduling, maintains cluster state via Raft consensus, and exposes the API/UI. It's common to run 3 or 5 servers for high availability.
@@ -50,7 +65,6 @@ theme: default
 
 ## Client registration
 
-- **Cloud auto-discovery** — In AWS, clients use `retry_join` with EC2 tag-based discovery to find servers automatically. This avoids needing hardcoded IPs.
 - **Advertised information** — When a client registers, it shares:
   - **Node ID, name, and IP addresses** — Unique identifier and network location for the scheduler
   - **Resources (CPU, memory, disk)** — Available capacity that Nomad uses for bin-packing allocations

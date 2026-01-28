@@ -2,9 +2,11 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: Nomad workshop - autoscaling cluster (server + ASG clients).
 
 Parameters:
-  KeyName:
-    Type: AWS::EC2::KeyPair::KeyName
-    Description: EC2 KeyPair to enable SSH access
+  Name:
+    Type: String
+    Description: Unique name for this deployment (no spaces, used in resource names)
+    AllowedPattern: ^[a-zA-Z0-9-]+$
+    ConstraintDescription: Must contain only alphanumeric characters and hyphens
   ServerInstanceType:
     Type: String
     Default: t3.small
@@ -21,10 +23,6 @@ Parameters:
       - t3.small
       - t3.medium
     Description: Nomad client instance type
-  SSHLocation:
-    Type: String
-    Default: 0.0.0.0/0
-    Description: CIDR range allowed to SSH to instances
   LatestAmiId:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
     Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.1-x86_64
@@ -32,10 +30,6 @@ Parameters:
     Type: String
     Default: 0.4.4
     Description: Nomad Autoscaler version to install (from releases.hashicorp.com)
-  AutoScalingGroupName:
-    Type: String
-    Default: nomad-workshop-clients
-    Description: Name for the Auto Scaling Group
 
 Resources:
   VPC:
@@ -46,7 +40,7 @@ Resources:
       EnableDnsHostnames: true
       Tags:
         - Key: Name
-          Value: nomad-workshop-vpc
+          Value: !Sub nomad-${Name}-vpc
 
   PublicSubnet:
     Type: AWS::EC2::Subnet
@@ -57,14 +51,14 @@ Resources:
       AvailabilityZone: !Select [0, !GetAZs '']
       Tags:
         - Key: Name
-          Value: nomad-workshop-public-subnet
+          Value: !Sub nomad-${Name}-public-subnet
 
   InternetGateway:
     Type: AWS::EC2::InternetGateway
     Properties:
       Tags:
         - Key: Name
-          Value: nomad-workshop-igw
+          Value: !Sub nomad-${Name}-igw
 
   AttachGateway:
     Type: AWS::EC2::VPCGatewayAttachment
@@ -78,7 +72,7 @@ Resources:
       VpcId: !Ref VPC
       Tags:
         - Key: Name
-          Value: nomad-workshop-public-rt
+          Value: !Sub nomad-${Name}-public-rt
 
   PublicRoute:
     Type: AWS::EC2::Route
@@ -97,13 +91,9 @@ Resources:
   NomadSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Allow SSH and Nomad ports
+      GroupDescription: Allow Nomad ports
       VpcId: !Ref VPC
       SecurityGroupIngress:
-        - IpProtocol: tcp
-          FromPort: 22
-          ToPort: 22
-          CidrIp: !Ref SSHLocation
         - IpProtocol: tcp
           FromPort: 4646
           ToPort: 4646
@@ -125,7 +115,7 @@ Resources:
           CidrIp: 0.0.0.0/0
       Tags:
         - Key: Name
-          Value: nomad-workshop-sg
+          Value: !Sub nomad-${Name}-sg
 
   ServerRole:
     Type: AWS::IAM::Role
@@ -158,7 +148,7 @@ Resources:
                 Resource: '*'
       Tags:
         - Key: Name
-          Value: nomad-workshop-server-role
+          Value: !Sub nomad-${Name}-server-role
 
   ServerInstanceProfile:
     Type: AWS::IAM::InstanceProfile
@@ -180,7 +170,7 @@ Resources:
         - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
       Tags:
         - Key: Name
-          Value: nomad-workshop-client-role
+          Value: !Sub nomad-${Name}-client-role
 
   ClientInstanceProfile:
     Type: AWS::IAM::InstanceProfile
@@ -193,14 +183,13 @@ Resources:
     Properties:
       ImageId: !Ref LatestAmiId
       InstanceType: !Ref ServerInstanceType
-      KeyName: !Ref KeyName
       IamInstanceProfile: !Ref ServerInstanceProfile
       SubnetId: !Ref PublicSubnet
       SecurityGroupIds:
         - !Ref NomadSecurityGroup
       Tags:
         - Key: Name
-          Value: nomad-server
+          Value: !Sub nomad-${Name}-server
       UserData:
         Fn::Base64: !Sub |
           #!/bin/bash
@@ -263,7 +252,6 @@ Resources:
       LaunchTemplateData:
         ImageId: !Ref LatestAmiId
         InstanceType: !Ref ClientInstanceType
-        KeyName: !Ref KeyName
         IamInstanceProfile:
           Arn: !GetAtt ClientInstanceProfile.Arn
         SecurityGroupIds:
@@ -308,7 +296,7 @@ Resources:
   NomadClientASG:
     Type: AWS::AutoScaling::AutoScalingGroup
     Properties:
-      AutoScalingGroupName: !Ref AutoScalingGroupName
+      AutoScalingGroupName: !Sub nomad-${Name}-clients
       VPCZoneIdentifier:
         - !Ref PublicSubnet
       MinSize: '0'
@@ -320,7 +308,7 @@ Resources:
         Version: !GetAtt ClientLaunchTemplate.LatestVersionNumber
       Tags:
         - Key: Name
-          Value: nomad-client
+          Value: !Sub nomad-${Name}-client
           PropagateAtLaunch: true
 
 Outputs:

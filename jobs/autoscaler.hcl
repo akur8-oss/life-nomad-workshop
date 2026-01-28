@@ -32,7 +32,7 @@ apm "nomad-apm" {
 target "aws-asg" {
   driver = "aws-asg"
   config = {
-    aws_region = "us-east-1"
+    aws_region = "CHANGE_THIS_TO_YOUR_REGION"
   }
 }
 
@@ -71,7 +71,7 @@ scaling "cluster" {
     }
 
     target "aws-asg" {
-      aws_asg_name            = "nomad-workshop-clients"
+      aws_asg_name            = "nomad-CHANGE_THIS_TO_THE_NAME-clients"
       node_class              = "batch"
       node_drain_deadline     = "5m"
       node_selector_strategy  = "empty_ignore_system"
