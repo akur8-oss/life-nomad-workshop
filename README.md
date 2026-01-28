@@ -69,16 +69,16 @@ Open the Nomad UI at `http://<ServerPublicIP>:4646`
 
 ### Run the Jobs
 
-Before running, edit `jobs/autoscaler.hcl` to configure:
-- **Line 35**: Change the AWS region to match your deployment region
-- **Line 74**: Change the ASG name to match your stack's Name parameter (format: `nomad-<Name>-clients`)
+Before running, edit `jobs/autoscaler.hcl`:
+- **Line 35**: Change the AWS region to match your deployment region.
+- **Line 74**: Change the ASG name to match your stack's Name parameter (format: `nomad-<Name>-clients`).
 
 1. In the Nomad UI, go to **Jobs** → **Run Job**
 2. Paste the contents of `jobs/autoscaler.hcl` and run it. This starts the Nomad Autoscaler on the server.
 3. Next, run `jobs/batch-job.hcl`. This creates 10 CPU-intensive batch allocations.
 
 **What happens:**
-- The batch job allocations will initially fail to place due to lack of client capacity (ASG starts at 0).
+- The batch job allocations will initially fail to place some of them due to lack of client capacity.
 - The Nomad Autoscaler detects high CPU allocation and scales up the ASG.
 - Once new clients join the cluster, remaining allocations get placed.
 - The batch job eventually completes successfully.
