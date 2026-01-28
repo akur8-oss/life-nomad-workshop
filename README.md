@@ -1,3 +1,8 @@
+## Setup
+
+- AWS CloudFormation Access
+- Node.js (for Slidev slides)
+
 ## Slides
 
 ```bash
@@ -5,11 +10,6 @@ cd slides
 npm install
 npm run dev
 ```
-
-## Setup
-
-- AWS CloudFormation Access
-- Node.js (for Slidev slides)
 
 ## Use Case 1: Static cluster (server + client)
 
