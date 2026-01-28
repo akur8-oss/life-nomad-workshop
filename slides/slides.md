@@ -6,6 +6,8 @@ theme: default
 
 # HashiCorp Nomad Workshop
 
+An open-source, flexible, and easy-to-use workload orchestrator.
+
 ---
 
 ## Agenda
@@ -13,8 +15,10 @@ theme: default
 1. Nomad Overview
 2. Jobs & Scheduling
 3. Autoscaling & AWS
-4. Demo
+4. Demo/Workshop
 
+---
+layout: center
 ---
 
 # Basics
@@ -23,24 +27,49 @@ theme: default
 
 ## What is Nomad?
 
-- **Single binary, lightweight scheduler** — Nomad ships as one binary with no external dependencies. Minimal container images are also provided.
-- **Runs services, batch, and system jobs** — Nomad handles long-running services (web apps, APIs), finite batch jobs (data processing, ETL), and system jobs (monitoring agents on every node).
-- **One control plane, multiple clients** — A small set of one or more servers handles all scheduling decisions while many client nodes execute the actual workloads.
+- **Single binary, lightweight scheduler** 
+  - Nomad ships as one binary with no external dependencies. Minimal container images are also provided.
+- **Runs services, batch, and system jobs** 
+  - Nomad handles long-running services (web apps, APIs), finite batch jobs (data processing, ETL), and system jobs (monitoring agents on every node).
+- **One control plane, multiple clients**
+  - A small set of one or more servers handles all scheduling decisions while many client nodes execute the actual workloads.
+- [Intro to Nomad - Video - 12m13s](https://www.youtube.com/watch?v=s_Fm9UtL4YU)
+  - Great high-level introduction presented by HashiCorp's CTO
 
 ---
 
 ## Comparison to Kubernetes
 
-| Aspect | Nomad | Kubernetes |
+| **Dimension** | **Nomad** | **Kubernetes** |
 |------|-------|------------|
 | Core goal | General-purpose workload orchestrator | Container-first orchestration platform |
 | Architecture | Client/server, single binary/container | Multi-component control plane (API server, etcd, controllers) |
 | Service discovery | Built-in service registration & health checks; optional Consul for DNS/mesh | Built-in via Services + DNS |
 | Autoscaling | Supported via Nomad Autoscaler | Supported via HPA/VPA; node scaling via Cluster Autoscaler |
-| Networking model | Supports host (default), bridge and CNI | Built-in virtual networking (CNI, Services, Ingress/Gateway) |
+| Networking model | Simple, pluggable | Advanced, opinionated, sometimes complex |
 | Service mesh | Via integrations (ex: Consul service mesh) | Via external projects (Istio, Linkerd, etc.) |
 | Multi-cluster / region | Native multi-region federation | Multi-cluster via external tooling/patterns |
+| Extensibility | Limited but clean | Extremely extensible (CRDs, controllers) |
+| Vendor lock-in risk | Moderate (HashiCorp ecosystem) | Low (widely supported, many vendors) |
 
+<style>
+td {
+  font-size: .6em;
+}
+</style>
+
+---
+
+## Why Slope chose Nomad
+
+- Simple, standalone deployment
+  - All orchestration functionality we needed comes essentially out-of-the-box
+- Layer of abstraction between application and hardware
+- Fast scalability
+  - [1 million container challenge](https://www.hashicorp.com/en/c1m)
+    - _1,000,000 Docker containers on 5,000 hosts in 1 AWS region in under 5 minutes_
+  - [2 million container challenge](https://www.hashicorp.com/en/c2m)
+    - _2,000,000 Docker containers on 6,100 hosts in 10 AWS regions in 22 minutes_
 
 ---
 
@@ -156,6 +185,8 @@ flowchart LR
 - **4647: RPC** — Internal communication between servers and clients. Clients use this to register, send heartbeats, and receive allocation instructions.
 - **4648: Serf gossip** — Peer-to-peer protocol for cluster membership and failure detection. Servers and clients use this to discover each other.
 
+---
+layout: center
 ---
 
 # Jobs & Scheduling
@@ -284,6 +315,8 @@ affinity {
 ```
 
 ---
+layout: center
+---
 
 # Autoscaling & AWS
 
@@ -353,6 +386,8 @@ sequenceDiagram
 ```
 
 ---
+layout: center
+---
 
 # Demo
 
@@ -363,6 +398,8 @@ sequenceDiagram
 - **Static cluster: server + client** — One server instance handles scheduling and one client runs the jobs.
 - **Autoscaling cluster: server + ASG** — A dynamic cluster where client count scales based on demand. The Nomad Autoscaler watches pending allocations and adjusts the AWS Auto Scaling Group accordingly.
 
+---
+layout: center
 ---
 
 ## Questions?
