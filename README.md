@@ -3,6 +3,8 @@
 - AWS CloudFormation Access
 - Node.js (for Slidev slides)
 
+> **Note**: You can deploy both use cases at the same time, but use different **Name** parameter values for each stack to avoid resource naming conflicts.
+
 ## Slides
 
 ```bash
