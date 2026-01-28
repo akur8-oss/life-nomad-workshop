@@ -58,12 +58,12 @@ scaling "cluster" {
   max     = 5
 
   policy {
-    cooldown            = "1m"
+    cooldown            = "10s"
     evaluation_interval = "10s"
 
     check "hasroom" {
       source = "nomad-apm"
-      query  = "percentage-allocated_cpu"
+      query  = "percentage-allocated_memory"
 
       strategy "target-value" {
         target = 70

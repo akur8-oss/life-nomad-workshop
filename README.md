@@ -77,12 +77,12 @@ Before running, edit `jobs/autoscaler.hcl`:
 
 1. In the Nomad UI, go to **Jobs** → **Run Job**
 2. Paste the contents of `jobs/autoscaler.hcl` and run it. This starts the Nomad Autoscaler on the server.
-3. Next, run `jobs/batch-job.hcl`. This creates 10 CPU-intensive batch allocations.
+3. Next, run `jobs/batch-job.hcl`. This creates 8 CPU-intensive batch allocations.
 
 **What happens:**
-- The batch job allocations will initially fail to place some of them due to lack of client capacity.
-- The Nomad Autoscaler detects high CPU allocation and scales up the ASG.
-- Once new clients join the cluster, remaining allocations get placed.
+- The batch job allocations will initially have "Placement Failures" due to the constraints (attribute and resource constraints).
+- The Nomad Autoscaler detects the allocation resource (CPU) requirements and scales up the ASG to meet demand (total CPU available).
+- Once new clients join the cluster, the allocations get placed.
 - The batch job eventually completes successfully.
 
 ## Cleanup

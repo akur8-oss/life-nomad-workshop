@@ -3,7 +3,7 @@ job "batch-job" {
   type        = "batch"
 
   group "batch-job" {
-    count = 10
+    count = 8
 
     constraint {
       attribute = "${node.class}"
@@ -20,8 +20,8 @@ job "batch-job" {
       }
 
       resources {
-        cpu    = 500
-        memory = 64
+        cpu    = 100
+        memory = 200
       }
     }
   }
