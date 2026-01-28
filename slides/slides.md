@@ -65,11 +65,13 @@ td {
 - Simple, standalone deployment
   - All orchestration functionality we needed comes essentially out-of-the-box
 - Layer of abstraction between application and hardware
+  - Allows easy orchestration of multiple types of containers for a single job
 - Fast scalability
   - [1 million container challenge](https://www.hashicorp.com/en/c1m)
     - _1,000,000 Docker containers on 5,000 hosts in 1 AWS region in under 5 minutes_
   - [2 million container challenge](https://www.hashicorp.com/en/c2m)
     - _2,000,000 Docker containers on 6,100 hosts in 10 AWS regions in 22 minutes_
+  - AWS Batch could easily take 15-30 mins to spin up just 1,000 containers.
 
 ---
 
